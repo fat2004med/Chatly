@@ -44,6 +44,10 @@ export const userApi = {
   preferences: (body) => data(http.put('/users/preferences', body)),
   search: (q, signal) => data(http.get('/users/search', { params: { q }, signal })),
   get: (id) => data(http.get(`/users/${id}`)),
+  block: (id) => data(http.post(`/users/${id}/block`)),
+  unblock: (id) => data(http.delete(`/users/${id}/block`)),
+  blocked: () => data(http.get('/users/blocked')),
+  report: (id, body) => data(http.post(`/users/${id}/report`, body)),
 };
 
 export const conversationApi = {

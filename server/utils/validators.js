@@ -64,6 +64,10 @@ const schemas = {
     status: z.enum(['everyone', 'contacts']).optional(),
     readReceipts: z.boolean().optional(),
   }),
+  report: z.object({
+    reason: z.enum(['spam', 'abuse', 'harassment', 'other']),
+    details: z.string().trim().max(500).optional(),
+  }),
   notificationSettings: z.object({
     messages: z.boolean().optional(),
     groups: z.boolean().optional(),

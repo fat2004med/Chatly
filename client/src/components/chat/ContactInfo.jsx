@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { X, Bell, BellOff, Eraser, Trash2, LogOut, UserPlus, Camera, Pencil, Check, Crown, MessageCircle, ShieldCheck, UserMinus, FileText, Image as ImageIcon, Users, Phone, Video, AtSign } from 'lucide-react';
+import { X, Bell, BellOff, Eraser, Trash2, LogOut, UserPlus, Camera, Pencil, Check, Crown, MessageCircle, ShieldCheck, UserMinus, FileText, Image as ImageIcon, Users, Phone, Video, AtSign, Ban, Flag } from 'lucide-react';
 import { useChatActions } from '../../context/ChatContext';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
@@ -45,7 +45,7 @@ const Action = ({ icon: Icon, label, danger, onClick }) => (
 
 export default function ContactInfo({ conversation: c }) {
   const chat = useChatActions();
-  const { user } = useAuth();
+  const { user, setUser } = useAuth();
   const ui = useUI();
   const { startCall } = useCall();
   const isMobile = useIsMobile();
@@ -77,6 +77,48 @@ export default function ContactInfo({ conversation: c }) {
   };
 
   const close = () => chat.setInfoOpen(false);
+  const blocked = Boolean(other && user.blockedIds?.includes(other.id));
+
+  const blockContact = async () => {
+    if (!(await ui.confirm({ title: `Block ${other.name}?`, message: 'Blocked contacts can no longer message you.', confirmLabel: 'Block', danger: true }))) return;
+    try {
+      const r = await userApi.block(other.id);
+      setUser(r.user);
+      ui.success('Contact blocked');
+    } catch (err) {
+      ui.error(err.message);
+    }
+  };
+
+  const unblockContact = async () => {
+    try {
+      const r = await userApi.unblock(other.id);
+      setUser(r.user);
+      ui.success('Contact unblocked');
+    } catch (err) {
+      ui.error(err.message);
+    }
+  };
+
+  const reportContact = async () => {
+    const reason = await ui.confirm({
+      title: `Report ${other.name}?`,
+      message: 'The Chatly team will review this report. This is confidential.',
+      options: [
+        { label: 'Spam', value: 'spam' },
+        { label: 'Abuse', value: 'abuse' },
+        { label: 'Harassment', value: 'harassment' },
+        { label: 'Other', value: 'other' },
+      ],
+    });
+    if (!reason) return;
+    try {
+      await userApi.report(other.id, { reason });
+      ui.success('Report sent. Thank you for helping keep Chatly safe.');
+    } catch (err) {
+      ui.error(err.message);
+    }
+  };
   const visual = (media || []).filter((m) => m.type === 'image' || m.type === 'video');
   const docs = (media || []).filter((m) => m.type === 'document' || m.type === 'audio');
   const members = [...c.participants].sort((a, b) => (a.id === user.id ? -1 : b.id === user.id ? 1 : (c.admins.includes(b.id) ? 1 : 0) - (c.admins.includes(a.id) ? 1 : 0)));
@@ -246,15 +288,23 @@ export default function ContactInfo({ conversation: c }) {
               }}
             />
           ) : (
-            <Action
-              icon={Trash2}
-              label="Delete chat"
-              danger
-              onClick={async () => {
-                if (!(await ui.confirm({ title: 'Delete this chat?', confirmLabel: 'Delete', danger: true }))) return;
-                chat.chatAction(c.id, 'delete').catch((e) => ui.error(e.message));
-              }}
-            />
+            <>
+              <Action
+                icon={Trash2}
+                label="Delete chat"
+                danger
+                onClick={async () => {
+                  if (!(await ui.confirm({ title: 'Delete this chat?', confirmLabel: 'Delete', danger: true }))) return;
+                  chat.chatAction(c.id, 'delete').catch((e) => ui.error(e.message));
+                }}
+              />
+              {blocked ? (
+                <Action icon={Ban} label="Unblock contact" onClick={unblockContact} />
+              ) : (
+                <Action icon={Ban} label={`Block ${other?.name?.split(' ')[0] || 'contact'}`} danger onClick={blockContact} />
+              )}
+              <Action icon={Flag} label="Report contact" danger onClick={reportContact} />
+            </>
           )}
           {c.muted ? <Action icon={Bell} label="Unmute" onClick={() => run(() => conversationApi.action(c.id, 'unmute'))} /> : <Action icon={BellOff} label="Mute" onClick={() => run(() => conversationApi.action(c.id, 'mute', { muteHours: 8 }), 'Muted for 8 hours')} />}
         </div>

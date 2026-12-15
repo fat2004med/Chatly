@@ -4,6 +4,7 @@ import { useChatActions, useChatState } from '../../context/ChatContext';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useUI } from '../../context/UIContext';
+import { userApi } from '../../services/api';
 import ChatHeader from './ChatHeader';
 import MessageList from './MessageList';
 import Composer from './Composer';
@@ -13,7 +14,7 @@ import MessageInfoModal from './MessageInfoModal';
 import MediaViewer from './MediaViewer';
 
 export default function ChatWindow({ conversation }) {
-  const { user } = useAuth();
+  const { user, setUser } = useAuth();
   const { wallpaper, fontSize } = useTheme();
   const { messages, typing } = useChatState();
   const chat = useChatActions();
@@ -29,6 +30,18 @@ export default function ChatWindow({ conversation }) {
   const isMember = conversation.participants.some((p) => p.id === user.id);
   const isAdmin = conversation.admins?.includes(user.id);
   const readOnly = conversation.type === 'group' && conversation.settings?.onlyAdminsCanSend && !isAdmin;
+  const other = conversation.type === 'private' ? conversation.participants.find((p) => p.id !== user.id) : null;
+  const blocked = Boolean(other && user.blockedIds?.includes(other.id));
+
+  const unblock = async () => {
+    try {
+      const r = await userApi.unblock(other.id);
+      setUser(r.user);
+      ui.success('Contact unblocked');
+    } catch (err) {
+      ui.error(err.message);
+    }
+  };
 
   const onMessageAction = useCallback(
     async (action, msg, extra) => {
@@ -100,6 +113,13 @@ export default function ChatWindow({ conversation }) {
       </div>
       {!isMember ? (
         <div className="bg-panel-2 px-6 py-4 text-center text-sm text-ink-2">You can't send messages to this group because you're no longer a member.</div>
+      ) : blocked ? (
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 bg-panel-2 px-6 py-4 text-center text-sm text-ink-2">
+          <span>You blocked this contact. Unblock to send messages.</span>
+          <button onClick={unblock} className="rounded-full bg-brand px-4 py-1.5 text-sm font-medium text-white">
+            Unblock
+          </button>
+        </div>
       ) : readOnly ? (
         <div className="flex items-center justify-center gap-2 bg-panel-2 px-6 py-4 text-center text-sm text-ink-2">
           <ShieldAlert size={16} /> Only admins can send messages

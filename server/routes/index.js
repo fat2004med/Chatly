@@ -39,6 +39,10 @@ router.put('/users/privacy', validate({ body: s.privacy }), users.updatePrivacy)
 router.put('/users/notification-settings', validate({ body: s.notificationSettings }), users.updateNotificationSettings);
 router.put('/users/preferences', validate({ body: s.preferences }), users.updatePreferences);
 router.get('/users/search', validate({ query: s.searchQuery }), users.searchUsers);
+router.get('/users/blocked', users.listBlocked);
+router.post('/users/:id/block', validate({ params: s.idParam }), users.blockUser);
+router.delete('/users/:id/block', validate({ params: s.idParam }), users.unblockUser);
+router.post('/users/:id/report', validate({ params: s.idParam, body: s.report }), users.reportUser);
 router.get('/users/:id', validate({ params: s.idParam }), users.getUser);
 
 // ---------- Conversations ----------

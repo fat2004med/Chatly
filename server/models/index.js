@@ -5,4 +5,5 @@ module.exports = {
   Status: require('./Status'),
   Notification: require('./Notification'),
   Call: require('./Call'),
+  Report: require('./Report'),
 };

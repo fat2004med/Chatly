@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { User, Lock, Bell, Palette, KeyRound, LogOut, ChevronRight, Camera, Trash2, Shield, Info, Monitor, Sun, Moon, Check } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -109,6 +109,50 @@ function Choice({ title, value, options, onChange }) {
   );
 }
 
+function BlockedContacts() {
+  const { setUser } = useAuth();
+  const ui = useUI();
+  const [list, setList] = useState(null);
+  useEffect(() => {
+    userApi
+      .blocked()
+      .then((r) => setList(r.users))
+      .catch(() => setList([]));
+  }, []);
+  const unblock = async (u) => {
+    try {
+      const r = await userApi.unblock(u.id);
+      setUser(r.user);
+      setList((l) => l.filter((x) => x.id !== u.id));
+      ui.success(`${u.name} unblocked`);
+    } catch (err) {
+      ui.error(err.message);
+    }
+  };
+  return (
+    <div className="border-b border-line px-6 py-4">
+      <div className="mb-2 text-[15px]">Blocked contacts</div>
+      {list === null ? (
+        <p className="text-sm text-ink-2">Loading…</p>
+      ) : list.length === 0 ? (
+        <p className="text-sm text-ink-2">You haven't blocked anyone.</p>
+      ) : (
+        <div>
+          {list.map((u) => (
+            <div key={u.id} className="flex items-center gap-3 py-2">
+              <Avatar user={u} size={36} />
+              <span className="min-w-0 flex-1 truncate text-sm">{u.name}</span>
+              <Button variant="secondary" onClick={() => unblock(u)}>
+                Unblock
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function PrivacySettings() {
   const { user } = useAuth();
   const save = useSave();
@@ -131,6 +175,7 @@ function PrivacySettings() {
         onChange={(v) => set({ status: v })}
       />
       <Toggle label="Read receipts" description="If turned off, you won't send or receive read receipts (blue ticks) in one-to-one chats. Read receipts are always sent in groups." checked={p.readReceipts !== false} onChange={(v) => set({ readReceipts: v })} />
+      <BlockedContacts />
     </div>
   );
 }

@@ -15,6 +15,9 @@ const userSchema = new Schema(
     lastSeen: { type: Date, default: Date.now },
     isOnline: { type: Boolean, default: false },
 
+    // Users this account has blocked (one-to-one chats only)
+    blocked: [{ type: Schema.Types.ObjectId, ref: 'User' }],
+
     // Incremented on "logout from all sessions" / password change → invalidates every JWT issued before
     tokenVersion: { type: Number, default: 0, select: false },
     resetPasswordTokenHash: { type: String, select: false },

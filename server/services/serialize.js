@@ -33,6 +33,7 @@ function selfUser(u) {
     about: u.about,
     lastSeen: u.lastSeen,
     isOnline: true,
+    blockedIds: (u.blocked || []).map(String),
     privacy: u.privacy,
     notificationSettings: u.notificationSettings,
     preferences: u.preferences,

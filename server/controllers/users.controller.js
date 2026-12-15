@@ -1,7 +1,7 @@
 const { isValidObjectId } = require('mongoose');
-const { User, Conversation } = require('../models');
-const { notFound, conflict } = require('../utils/AppError');
-const { selfUser, publicUser } = require('../services/serialize');
+const { User, Conversation, Report } = require('../models');
+const { notFound, conflict, badRequest } = require('../utils/AppError');
+const { selfUser, publicUser, mediaOut } = require('../services/serialize');
 const { contactIdsOf } = require('../services/conversation.service');
 const { processUpload } = require('../services/media.service');
 const { removeMedia } = require('../services/storage');
@@ -83,6 +83,40 @@ async function getUser(req, res) {
   });
 }
 
+/** Block a user: they can no longer message this account (one-to-one chats). */
+async function blockUser(req, res) {
+  const targetId = req.params.id;
+  if (!isValidObjectId(targetId) || String(targetId) === String(req.user._id)) throw badRequest('Invalid user');
+  if (!(await User.exists({ _id: targetId }))) throw notFound('User not found');
+  await User.updateOne({ _id: req.user._id }, { $addToSet: { blocked: targetId } });
+  const user = await User.findById(req.user._id);
+  res.json({ user: selfUser(user) });
+}
+
+async function unblockUser(req, res) {
+  const targetId = req.params.id;
+  if (!isValidObjectId(targetId)) throw badRequest('Invalid user');
+  await User.updateOne({ _id: req.user._id }, { $pull: { blocked: targetId } });
+  const user = await User.findById(req.user._id);
+  res.json({ user: selfUser(user) });
+}
+
+async function listBlocked(req, res) {
+  const me = await User.findById(req.user._id).populate('blocked', 'name username about avatar');
+  res.json({
+    users: (me.blocked || []).map((u) => ({ id: String(u._id), name: u.name, username: u.username, about: u.about, avatar: mediaOut(u.avatar) })),
+  });
+}
+
+/** File an abuse report against a user. Visible to admins only. */
+async function reportUser(req, res) {
+  const targetId = req.params.id;
+  if (!isValidObjectId(targetId) || String(targetId) === String(req.user._id)) throw badRequest('Invalid user');
+  if (!(await User.exists({ _id: targetId }))) throw notFound('User not found');
+  await Report.create({ reporter: req.user._id, target: targetId, reason: req.body.reason, details: req.body.details || '' });
+  res.status(201).json({ reported: true });
+}
+
 module.exports = {
   getMe,
   updateMe,
@@ -93,4 +127,8 @@ module.exports = {
   updatePreferences: settingsUpdater('preferences'),
   searchUsers,
   getUser,
+  blockUser,
+  unblockUser,
+  listBlocked,
+  reportUser,
 };

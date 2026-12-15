@@ -88,6 +88,13 @@ async function sendMessage(user, { conversationId, type = 'text', text = '', med
   if (conv.type === 'group' && conv.settings?.onlyAdminsCanSend && !conv.isAdmin(user._id)) {
     throw forbidden('Only admins can send messages to this group');
   }
+  if (conv.type === 'private') {
+    const otherId = conv.participants.map(String).find((p) => p !== String(user._id));
+    if (otherId) {
+      const blocked = await User.exists({ $or: [{ _id: otherId, blocked: user._id }, { _id: user._id, blocked: otherId }] });
+      if (blocked) throw forbidden("You can't send messages to this contact");
+    }
+  }
   text = String(text || '').trim();
   let media;
   if (type === 'text') {
